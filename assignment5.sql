@@ -1,13 +1,13 @@
 -- Question 1
--- Ensure assignment 2 grades stay within 0..max_possible_grade.
--- Assumes assignment(assignment_id, max_possible_grade) and submission(assignment_id, grade).
+-- Ensure assignment 2 grades stay within 0..max_points.
+-- Assumes assignment(assignment_id, max_points) and submission(assignment_id, received_grade).
 create or replace function enforce_assignment2_grade_bounds()
 returns trigger as $$
 declare
   max_grade numeric;
 begin
   if new.assignment_id = 2 then
-    select a.max_possible_grade
+    select a.max_points
       into max_grade
       from assignment a
      where a.assignment_id = new.assignment_id;
@@ -16,8 +16,9 @@ begin
       raise exception 'Assignment % not found.', new.assignment_id;
     end if;
 
-    if new.grade < 0 or new.grade > max_grade then
-      raise exception 'Grade % is out of bounds [0, %] for assignment %.', new.grade, max_grade, new.assignment_id;
+    if new.received_grade is not null
+       and (new.received_grade < 0 or new.received_grade > max_grade) then
+      raise exception 'Grade % is out of bounds [0, %] for assignment %.', new.received_grade, max_grade, new.assignment_id;
     end if;
   end if;
 
@@ -32,11 +33,11 @@ execute function enforce_assignment2_grade_bounds();
 
 -- Question 2
 -- Strategy: remove StudentAssignment rows when an assignment is deleted.
--- Assumes assignment(assignment_id) and StudentAssignment(assignment_id, student_id, ...).
+-- Assumes assignment(assignment_id) and student_assignment(assignment_id, student_id, ...).
 create or replace function cleanup_student_assignments_on_delete()
 returns trigger as $$
 begin
-  delete from StudentAssignment
+  delete from student_assignment
    where assignment_id = old.assignment_id;
   return old;
 end;
