@@ -51,17 +51,29 @@ Based on this query, write a pivot query that will generate the following result
 The bolded line represents that student with id 12345 received A in three classes. 
 
 ID    A    A-    B+    B    B-
+
 00128    1    1    0    0    0
+
 12345    3    0    0    0    0
+
 19991    0    0    0    1    0
+
 23121    0    0    0    0    0
+
 44553    0    0    0    0    1
+
 45678    0    0    1    1    0
+
 54321    0    1    1    0    0
+
 55739    0    1    0    0    0
+
 76543    2    0    0    0    0
+
 76653    0    0    0    0    0
+
 98765    0    0    0    1    0
+
 98988    1    0    0    0    0
 
 Additional Instructions
