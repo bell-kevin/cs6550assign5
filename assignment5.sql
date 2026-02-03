@@ -52,12 +52,13 @@ execute function cleanup_student_assignments_on_delete();
 create or replace function update_student_tot_cred()
 returns trigger as $$
 declare
-  course_credits numeric;
+  old_course_credits numeric;
+  new_course_credits numeric;
   was_passing boolean := false;
   is_passing boolean := false;
 begin
   if tg_op in ('INSERT', 'UPDATE') then
-    select c.credits into course_credits
+    select c.credits into new_course_credits
       from course c
      where c.course_id = new.course_id;
 
@@ -65,7 +66,7 @@ begin
   end if;
 
   if tg_op in ('UPDATE', 'DELETE') then
-    select c.credits into course_credits
+    select c.credits into old_course_credits
       from course c
      where c.course_id = old.course_id;
 
@@ -75,7 +76,7 @@ begin
   if tg_op = 'INSERT' then
     if is_passing then
       update student
-         set tot_cred = tot_cred + course_credits
+         set tot_cred = tot_cred + new_course_credits
        where id = new.id;
     end if;
     return new;
@@ -84,7 +85,7 @@ begin
   if tg_op = 'DELETE' then
     if was_passing then
       update student
-         set tot_cred = tot_cred - course_credits
+         set tot_cred = tot_cred - old_course_credits
        where id = old.id;
     end if;
     return old;
@@ -93,23 +94,19 @@ begin
   if tg_op = 'UPDATE' then
     if was_passing and not is_passing then
       update student
-         set tot_cred = tot_cred - course_credits
+         set tot_cred = tot_cred - old_course_credits
        where id = old.id;
     elsif not was_passing and is_passing then
       update student
-         set tot_cred = tot_cred + course_credits
+         set tot_cred = tot_cred + new_course_credits
        where id = new.id;
     elsif was_passing and is_passing and old.course_id <> new.course_id then
       update student
-         set tot_cred = tot_cred - course_credits
+         set tot_cred = tot_cred - old_course_credits
        where id = old.id;
 
-      select c.credits into course_credits
-        from course c
-       where c.course_id = new.course_id;
-
       update student
-         set tot_cred = tot_cred + course_credits
+         set tot_cred = tot_cred + new_course_credits
        where id = new.id;
     end if;
     return new;
