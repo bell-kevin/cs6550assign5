@@ -10,9 +10,12 @@ Apply cursor, triggers and pivot tables.
 
  Goals
 
-    Implement cursor
-    Implement triggers
-    Implement pivot tables. 
+   
+Implement cursor
+    
+Implement triggers
+    
+Implement pivot tables 
 
 Requirements
 
