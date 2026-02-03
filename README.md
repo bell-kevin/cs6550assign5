@@ -84,5 +84,20 @@ Additional Instructions
 
 Submit answers to all questions in a single file assignment5.sql. 
 
+It is Assignment 2. You need to consider the new requirements and implement them in addition to what you implemented as part of assignment 2. 
+You can use the existing scripts that you developed as part of assignment 2. 
+
+Arpit
+
+On Tue, Feb 3, 2026 at 2:07 PM Kevin Bell <kevinbell4@mail.weber.edu> wrote:
+
+    Hi Dr Arpit Christi,
+
+    For CS 6550 Assignment 5, when you say "assignment 2" do you mean the assignment2.sql?
+
+    Thanks,
+    Kevin Bell
+
+
 
 <p align="right"><a href="#readme-top">back to top</a></p>
