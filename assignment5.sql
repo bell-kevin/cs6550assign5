@@ -1,16 +1,23 @@
 -- Question 1
--- Ensure assignment 2 grades stay within 0..max_points.
--- Assumes assignment(assignment_id, max_points) and submission(assignment_id, received_grade).
+-- Ensure assignment 2 grades stay within 0..max_points/max_possible_grade.
+-- Assumes assignment(assignment_id, max_points|max_possible_grade) and submission(assignment_id, received_grade).
 create or replace function enforce_assignment2_grade_bounds()
 returns trigger as $$
 declare
   max_grade numeric;
 begin
   if new.assignment_id = 2 then
-    select a.max_points
-      into max_grade
-      from assignment a
-     where a.assignment_id = new.assignment_id;
+    begin
+      execute 'select max_possible_grade from assignment where assignment_id = $1'
+        into max_grade
+        using new.assignment_id;
+    exception
+      when undefined_column then
+        select a.max_points
+          into max_grade
+          from assignment a
+         where a.assignment_id = new.assignment_id;
+    end;
 
     if max_grade is null then
       raise exception 'Assignment % not found.', new.assignment_id;
