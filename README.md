@@ -91,12 +91,12 @@ Arpit
 
 On Tue, Feb 3, 2026 at 2:07 PM Kevin Bell <kevinbell4@mail.weber.edu> wrote:
 
-    Hi Dr Arpit Christi,
+Hi Dr Arpit Christi,
 
-    For CS 6550 Assignment 5, when you say "assignment 2" do you mean the assignment2.sql?
+For CS 6550 Assignment 5, when you say "assignment 2" do you mean the assignment2.sql?
 
-    Thanks,
-    Kevin Bell
+Thanks,
+Kevin Bell
 
 
 
