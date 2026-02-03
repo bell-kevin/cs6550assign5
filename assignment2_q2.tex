@@ -1,0 +1,46 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath}
+\usepackage{amssymb}
+
+\title{CS 6550 --- Module 2 Assignment: Relational Algebra}
+\author{Kevin Bell}
+\date{Spring 2026}
+
+\begin{document}
+\maketitle
+
+\section*{Question 2}
+\begin{enumerate}
+    \item \textbf{List name of all instructors who teach in department ``physics''.}
+    
+    \[
+        \pi_{name}(\sigma_{dept\_name = 'physics'}(instructor))
+    \]
+
+    \item \textbf{List titles of all courses in the ``Computer Science'' department whose credit hours are less than 4.}
+    
+    \[
+        \pi_{title}(\sigma_{dept\_name = 'Computer Science' \wedge credits < 4}(course))
+    \]
+
+    \item \textbf{Find names of all students who submitted the assignment with title ``Module 2 Assignment: DML Queries and Relational Algebra Expressions'' late.}
+    
+    \[
+        \begin{aligned}
+            \pi_{student.name}\Big(&
+            \sigma_{\substack{
+            assignment.assignment\_title =
+            \text{``Module 2 Assignment:} \\
+            \text{DML Queries and Relational} \\
+            \text{Algebra Expressions''} \\
+            \wedge\ submission.submission\_date > assignment.due\_date}}
+            \Big( \\
+            &\quad student \bowtie_{student.ID = submission.student\_id} submission \\
+            &\quad \bowtie_{submission.assignment\_id = assignment.assignment\_id} assignment
+            \Big)\Big)
+        \end{aligned}
+    \]
+\end{enumerate}
+
+\end{document}
