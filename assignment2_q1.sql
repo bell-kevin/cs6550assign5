@@ -3,7 +3,7 @@ create table assignment
 	 assignment_title	varchar(200) not null,
 	 due_date		timestamp,
 	 assignment_description	varchar(1000) not null,
-	 max_points		numeric(5,2),
+	 max_possible_grade	numeric(5,2),
 	 submission_type	varchar(20),
 	 course_id		varchar(8),
 	 sec_id			varchar(8),
@@ -13,7 +13,7 @@ create table assignment
 	 primary key (assignment_id),
 	 check (char_length(assignment_title) > 0),
 	 check (char_length(assignment_description) > 0),
-	 check (max_points >= 0 and max_points <= 200),
+	 check (max_possible_grade >= 0 and max_possible_grade <= 200),
 	 check (submission_type in ('File Submission', 'Text Entry')),
 	 foreign key (course_id, sec_id, semester, year)
 		references section (course_id, sec_id, semester, year)
