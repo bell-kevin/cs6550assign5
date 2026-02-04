@@ -1,5 +1,5 @@
 -- Question 1
--- Ensure assignment 2 grades stay within 0..max_possible_grade (fallback to max_points if needed).
+-- Ensure assignment 2 grades stay within 0..max_possible_grade.
 -- Supports submission.grade or submission.received_grade depending on schema.
 create or replace function enforce_assignment2_grade_bounds()
 returns trigger as $$
@@ -8,21 +8,10 @@ declare
   submitted_grade numeric;
 begin
   if new.assignment_id = 2 then
-    if exists (
-      select 1
-        from information_schema.columns
-       where table_name = 'assignment'
-         and column_name = 'max_possible_grade'
-    ) then
-      execute 'select max_possible_grade from assignment where assignment_id = $1'
-        into max_grade
-        using new.assignment_id;
-    else
-      select a.max_points
-        into max_grade
-        from assignment a
-       where a.assignment_id = new.assignment_id;
-    end if;
+    select a.max_possible_grade
+      into max_grade
+      from assignment a
+     where a.assignment_id = new.assignment_id;
 
     if max_grade is null then
       raise exception 'Assignment % not found.', new.assignment_id;
