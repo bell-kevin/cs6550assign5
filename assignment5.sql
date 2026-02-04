@@ -1,10 +1,11 @@
 -- Question 1
 -- Ensure assignment 2 grades stay within 0..max_points/max_possible_grade.
--- Assumes assignment(assignment_id, max_points|max_possible_grade) and submission(assignment_id, received_grade).
+-- Assumes assignment(assignment_id, max_points|max_possible_grade) and submission(assignment_id, received_grade|grade).
 create or replace function enforce_assignment2_grade_bounds()
 returns trigger as $$
 declare
   max_grade numeric;
+  submitted_grade numeric;
 begin
   if new.assignment_id = 2 then
     begin
@@ -23,9 +24,14 @@ begin
       raise exception 'Assignment % not found.', new.assignment_id;
     end if;
 
-    if new.received_grade is not null
-       and (new.received_grade < 0 or new.received_grade > max_grade) then
-      raise exception 'Grade % is out of bounds [0, %] for assignment %.', new.received_grade, max_grade, new.assignment_id;
+    submitted_grade := (to_jsonb(new) ->> 'received_grade')::numeric;
+    if submitted_grade is null then
+      submitted_grade := (to_jsonb(new) ->> 'grade')::numeric;
+    end if;
+
+    if submitted_grade is not null
+       and (submitted_grade < 0 or submitted_grade > max_grade) then
+      raise exception 'Grade % is out of bounds [0, %] for assignment %.', submitted_grade, max_grade, new.assignment_id;
     end if;
   end if;
 
@@ -41,6 +47,10 @@ execute function enforce_assignment2_grade_bounds();
 -- Question 2
 -- Strategy: remove StudentAssignment rows when an assignment is deleted.
 -- Assumes assignment(assignment_id) and student_assignment(assignment_id, student_id, ...).
+create table if not exists student_assignment
+  (assignment_id int,
+   student_id varchar(5));
+
 create or replace function cleanup_student_assignments_on_delete()
 returns trigger as $$
 begin
