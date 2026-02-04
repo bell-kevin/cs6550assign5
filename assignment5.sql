@@ -1,6 +1,6 @@
 -- Question 1
--- Ensure assignment 2 grades stay within 0..max_points/max_possible_grade.
--- Assumes assignment(assignment_id, max_points|max_possible_grade) and submission(assignment_id, received_grade|grade).
+-- Ensure assignment 2 grades stay within 0..max_possible_grade (fallback to max_points if needed).
+-- Supports submission.grade or submission.received_grade depending on schema.
 create or replace function enforce_assignment2_grade_bounds()
 returns trigger as $$
 declare
@@ -8,17 +8,21 @@ declare
   submitted_grade numeric;
 begin
   if new.assignment_id = 2 then
-    begin
+    if exists (
+      select 1
+        from information_schema.columns
+       where table_name = 'assignment'
+         and column_name = 'max_possible_grade'
+    ) then
       execute 'select max_possible_grade from assignment where assignment_id = $1'
         into max_grade
         using new.assignment_id;
-    exception
-      when undefined_column then
-        select a.max_points
-          into max_grade
-          from assignment a
-         where a.assignment_id = new.assignment_id;
-    end;
+    else
+      select a.max_points
+        into max_grade
+        from assignment a
+       where a.assignment_id = new.assignment_id;
+    end if;
 
     if max_grade is null then
       raise exception 'Assignment % not found.', new.assignment_id;
@@ -39,6 +43,7 @@ begin
 end;
 $$ language plpgsql;
 
+drop trigger if exists submission_assignment2_grade_bounds on submission;
 create trigger submission_assignment2_grade_bounds
 before insert or update on submission
 for each row
@@ -46,20 +51,25 @@ execute function enforce_assignment2_grade_bounds();
 
 -- Question 2
 -- Strategy: remove StudentAssignment rows when an assignment is deleted.
--- Assumes assignment(assignment_id) and student_assignment(assignment_id, student_id, ...).
-create table if not exists student_assignment
-  (assignment_id int,
-   student_id varchar(5));
+-- Handles either student_assignment or StudentAssignment table names.
 
 create or replace function cleanup_student_assignments_on_delete()
 returns trigger as $$
 begin
-  delete from student_assignment
-   where assignment_id = old.assignment_id;
+  if to_regclass('student_assignment') is not null then
+    execute 'delete from student_assignment where assignment_id = $1'
+      using old.assignment_id;
+  end if;
+
+  if to_regclass('\"StudentAssignment\"') is not null then
+    execute 'delete from \"StudentAssignment\" where assignment_id = $1'
+      using old.assignment_id;
+  end if;
   return old;
 end;
 $$ language plpgsql;
 
+drop trigger if exists assignment_cleanup_student_assignments on assignment;
 create trigger assignment_cleanup_student_assignments
 after delete on assignment
 for each row
@@ -134,6 +144,7 @@ begin
 end;
 $$ language plpgsql;
 
+drop trigger if exists takes_tot_cred_maint on takes;
 create trigger takes_tot_cred_maint
 after insert or update or delete on takes
 for each row
