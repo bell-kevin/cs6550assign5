@@ -1,47 +1,44 @@
 -- Question 1
--- Ensure assignment 2 grades stay within 0..max_possible_grade.
+-- Ensure all submission grades stay within 0..max_possible_grade.
 -- Supports submission.grade or submission.received_grade depending on schema.
-create or replace function enforce_assignment2_grade_bounds()
+create or replace function enforce_submission_grade_bounds()
 returns trigger as $$
 declare
   max_grade numeric;
   submitted_grade numeric;
 begin
-  if new.assignment_id = 2 then
-    select a.max_possible_grade
-      into max_grade
-      from assignment a
-     where a.assignment_id = new.assignment_id;
+  select a.max_possible_grade
+    into max_grade
+    from assignment a
+   where a.assignment_id = new.assignment_id;
 
-    if max_grade is null then
-      raise exception 'Assignment % not found.', new.assignment_id;
-    end if;
+  if max_grade is null then
+    raise exception 'Assignment % not found.', new.assignment_id;
+  end if;
 
-    submitted_grade := (to_jsonb(new) ->> 'received_grade')::numeric;
-    if submitted_grade is null then
-      submitted_grade := (to_jsonb(new) ->> 'grade')::numeric;
-    end if;
+  submitted_grade := (to_jsonb(new) ->> 'received_grade')::numeric;
+  if submitted_grade is null then
+    submitted_grade := (to_jsonb(new) ->> 'grade')::numeric;
+  end if;
 
-    if submitted_grade is not null
-       and (submitted_grade < 0 or submitted_grade > max_grade) then
-      raise exception 'Grade % is out of bounds [0, %] for assignment %.', submitted_grade, max_grade, new.assignment_id;
-    end if;
+  if submitted_grade is not null
+     and (submitted_grade < 0 or submitted_grade > max_grade) then
+    raise exception 'Grade % is out of bounds [0, %] for assignment %.', submitted_grade, max_grade, new.assignment_id;
   end if;
 
   return new;
 end;
 $$ language plpgsql;
 
-drop trigger if exists submission_assignment2_grade_bounds on submission;
-create trigger submission_assignment2_grade_bounds
+drop trigger if exists submission_grade_bounds on submission;
+create trigger submission_grade_bounds
 before insert or update on submission
 for each row
-execute function enforce_assignment2_grade_bounds();
+execute function enforce_submission_grade_bounds();
 
 -- Question 2
 -- Strategy: remove StudentAssignment rows when an assignment is deleted.
 -- Handles either student_assignment or StudentAssignment table names.
-
 create or replace function cleanup_student_assignments_on_delete()
 returns trigger as $$
 begin
@@ -50,10 +47,11 @@ begin
       using old.assignment_id;
   end if;
 
-  if to_regclass('\"StudentAssignment\"') is not null then
-    execute 'delete from \"StudentAssignment\" where assignment_id = $1'
+  if to_regclass('"StudentAssignment"') is not null then
+    execute 'delete from "StudentAssignment" where assignment_id = $1'
       using old.assignment_id;
   end if;
+
   return old;
 end;
 $$ language plpgsql;
@@ -65,79 +63,29 @@ for each row
 execute function cleanup_student_assignments_on_delete();
 
 -- Question 3
--- Trigger to maintain student.tot_cred based on course credits and passing grades.
-create or replace function update_student_tot_cred()
+-- Book (Section 5.5) trigger for maintaining student.tot_cred after inserting into takes.
+create or replace function add_passing_course_credits_to_total()
 returns trigger as $$
-declare
-  old_course_credits numeric;
-  new_course_credits numeric;
-  was_passing boolean := false;
-  is_passing boolean := false;
 begin
-  if tg_op in ('INSERT', 'UPDATE') then
-    select c.credits into new_course_credits
-      from course c
-     where c.course_id = new.course_id;
-
-    is_passing := new.grade is not null and new.grade <> 'F';
+  if new.grade is not null and new.grade <> 'F' then
+    update student
+       set tot_cred = tot_cred + (
+         select c.credits
+           from course c
+          where c.course_id = new.course_id
+       )
+     where id = new.id;
   end if;
 
-  if tg_op in ('UPDATE', 'DELETE') then
-    select c.credits into old_course_credits
-      from course c
-     where c.course_id = old.course_id;
-
-    was_passing := old.grade is not null and old.grade <> 'F';
-  end if;
-
-  if tg_op = 'INSERT' then
-    if is_passing then
-      update student
-         set tot_cred = tot_cred + new_course_credits
-       where id = new.id;
-    end if;
-    return new;
-  end if;
-
-  if tg_op = 'DELETE' then
-    if was_passing then
-      update student
-         set tot_cred = tot_cred - old_course_credits
-       where id = old.id;
-    end if;
-    return old;
-  end if;
-
-  if tg_op = 'UPDATE' then
-    if was_passing and not is_passing then
-      update student
-         set tot_cred = tot_cred - old_course_credits
-       where id = old.id;
-    elsif not was_passing and is_passing then
-      update student
-         set tot_cred = tot_cred + new_course_credits
-       where id = new.id;
-    elsif was_passing and is_passing and old.course_id <> new.course_id then
-      update student
-         set tot_cred = tot_cred - old_course_credits
-       where id = old.id;
-
-      update student
-         set tot_cred = tot_cred + new_course_credits
-       where id = new.id;
-    end if;
-    return new;
-  end if;
-
-  return null;
+  return new;
 end;
 $$ language plpgsql;
 
-drop trigger if exists takes_tot_cred_maint on takes;
-create trigger takes_tot_cred_maint
-after insert or update or delete on takes
+drop trigger if exists takes_add_passing_credits on takes;
+create trigger takes_add_passing_credits
+after insert on takes
 for each row
-execute function update_student_tot_cred();
+execute function add_passing_course_credits_to_total();
 
 -- Question 4
 -- Cursor-based salary adjustments by department budget.
